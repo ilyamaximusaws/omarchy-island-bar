@@ -240,8 +240,9 @@ Item {
     api.barSize = Qt.binding(function() { return root.barSize })
     api.transparent = Qt.binding(function() { return root.transparent })
     api.foregroundAnimationEnabled = Qt.binding(function() { return root.foregroundAnimationEnabled })
-    api.centerSectionRevealHeld = Qt.binding(function() { return root.centerSectionRevealHeld })
-    api._centerHoverRevealSuppressed = Qt.binding(function() { return root.centerHoverRevealSuppressed })
+    // api.centerSectionRevealHeld / api._centerHoverRevealSuppressed убраны из
+    // bar API в Omarchy 4.6.0 (hover-reveal теперь внутри виджета Indicators).
+    // Локальные root.* свойства сохранены: island-morph их ещё использует.
     api.traySectionDragActive = Qt.binding(function() { return root.traySectionDragActive })
     api.traySectionPopoutOpen = Qt.binding(function() { return root.traySectionPopoutOpen })
     root.syncPluginBarApiObjects(api)
@@ -1720,7 +1721,8 @@ Item {
     // before it maps (see BarModel.cutoutPending), so it maps at its floor
     // instead of growing once the windows are laid out. The wait ends once, for
     // good: when the mode settles it, or after two seconds without one.
-    visible: !remapGuard.remapping && (cutoutWaitOver || !cutoutPending)
+    // Guard ScreenMoveRemap.remapping убран в Omarchy 4.6.0 (как и сам тип).
+    visible: cutoutWaitOver || !cutoutPending
     // An explicit zone instead of Auto: the reserved area stays the strip's
     // thickness though the window spans its screen.
     exclusionMode: root.barHidden ? ExclusionMode.Ignore : ExclusionMode.Normal
@@ -1738,22 +1740,21 @@ Item {
     readonly property bool dragActive: (root.barDragSource !== null && root.sameWindow(root.barDragWindow, barWindow)) ||
       (root.barMoveActive && root.sameWindow(root.barMoveWindow, barWindow))
 
-    ScreenMoveRemap {
-      id: remapGuard
-      window: barWindow
-    }
+    // ScreenMoveRemap был удалён из стокового бара в Omarchy 4.6.0
+    // (типа больше нет в шелле); guard более не нужен.
 
     readonly property int edgeGap: 2
+    readonly property int sideGap: Style.space(10)
 
     // Parked by the whole surface, which spans its screen, so none of it
     // stays on screen: not the strip, however thick a notch floor makes it,
     // nor the clear rest that a drag takes input on.
     readonly property real parkDistance: (root.vertical ? implicitWidth : implicitHeight) + edgeGap
     margins {
-      top: root.position === "top" ? (root.barHidden ? -barWindow.parkDistance : barWindow.edgeGap) : 0
-      bottom: root.position === "bottom" ? (root.barHidden ? -barWindow.parkDistance : barWindow.edgeGap) : 0
-      left: root.vertical && root.position === "left" ? (root.barHidden ? -barWindow.parkDistance : barWindow.edgeGap) : barWindow.edgeGap
-      right: root.vertical && root.position === "right" ? (root.barHidden ? -barWindow.parkDistance : barWindow.edgeGap) : barWindow.edgeGap
+      top: root.position === "top" ? (root.barHidden ? -barWindow.parkDistance : barWindow.edgeGap) : (root.vertical ? barWindow.sideGap : 0)
+      bottom: root.position === "bottom" ? (root.barHidden ? -barWindow.parkDistance : barWindow.edgeGap) : (root.vertical ? barWindow.sideGap : 0)
+      left: root.vertical && root.position === "left" ? (root.barHidden ? -barWindow.parkDistance : barWindow.edgeGap) : (!root.vertical ? barWindow.sideGap : 0)
+      right: root.vertical && root.position === "right" ? (root.barHidden ? -barWindow.parkDistance : barWindow.edgeGap) : (!root.vertical ? barWindow.sideGap : 0)
     }
 
     anchors {
@@ -2273,6 +2274,7 @@ Item {
   }
 
   component LeftModules: ModuleList {
+    id: leftList
     keys: root.layoutWidgets.sections.left
     region: "left"
     fixedEdge: "start"
@@ -2284,15 +2286,25 @@ Item {
       anchors.leftMargin: -Style.space(8)
       anchors.rightMargin: -Style.space(8)
       z: -1
-      visible: parent.visible && parent.childrenRect.width > 0
-      radius: Math.min(width, height) / 2
+      // Только parent.visible: childrenRect создавал binding loop в 4.6.0,
+      // а пустой список всё равно скрыт через parent.visible (listRows.length).
+      visible: parent.visible
+      radius: Style.space(12)
       color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
       borderSpec: Border.flat(Qt.rgba(root.barForeground.r, root.barForeground.g, root.barForeground.b, 0.4), 1)
       opacity: root.transparent ? 0 : 0.95
+
+      Behavior on color {
+        ColorAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
+      }
+      Behavior on opacity {
+        NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
+      }
     }
   }
 
   component RightModules: ModuleList {
+    id: rightList
     keys: root.layoutWidgets.sections.right
     region: "right"
     fixedEdge: "end"
@@ -2304,11 +2316,20 @@ Item {
       anchors.leftMargin: -Style.space(8)
       anchors.rightMargin: -Style.space(8)
       z: -1
-      visible: parent.visible && parent.childrenRect.width > 0
-      radius: Math.min(width, height) / 2
+      // Только parent.visible: childrenRect создавал binding loop в 4.6.0,
+      // а пустой список всё равно скрыт через parent.visible (listRows.length).
+      visible: parent.visible
+      radius: Style.space(12)
       color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
       borderSpec: Border.flat(Qt.rgba(root.barForeground.r, root.barForeground.g, root.barForeground.b, 0.4), 1)
       opacity: root.transparent ? 0 : 0.95
+
+      Behavior on color {
+        ColorAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
+      }
+      Behavior on opacity {
+        NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
+      }
     }
   }
 
@@ -2448,7 +2469,7 @@ Item {
       anchors.rightMargin: -Style.space(16)
       z: -1
       visible: box.opacity > 0.01
-      radius: Math.min(width, height) / 2
+      radius: Style.space(12)
       color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
       borderSpec: Border.flat(Qt.rgba(root.barForeground.r, root.barForeground.g, root.barForeground.b, 0.4), 1)
       opacity: root.transparent ? 0 : 0.95
